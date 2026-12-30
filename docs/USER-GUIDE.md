@@ -47,7 +47,7 @@ the Start field if you haven't changed it.
 ## Output
 
 - Default folder: your **Downloads**. **Choose…** picks another folder.
-- Filename: `<title> [<video-id>] clip.mp4` (`.mp3` for audio).
+- Filename: `<title> [<video-id>] <start>-<end> clip.mp4` (`.mp3` for audio). Re-clipping the same segment overwrites the previous clip of that segment.
 - **Open folder** opens the output folder after a successful clip.
 
 ## Update yt-dlp button
@@ -66,9 +66,9 @@ place. No reinstall needed.
 - **Bot-check / 403:** YouTube is rate-limiting downloads. Click
   **Update yt-dlp**, wait a bit, retry. Downloading a lot in a short time
   makes this more likely.
-- **"Output file missing":** fixed in 0.1.1 (the app now asks yt-dlp for
-  the real output path). If it ever recurs, check Downloads for the newest
-  `… clip.mp4` — the clip itself usually succeeded.
+- **"Output file missing":** fixed in 0.1.2 (segment times in filenames,
+  re-clips overwrite, and the app verifies against the actual folder
+  listing). If it ever recurs, the error now lists candidate files found.
 - **No audio or wrong quality:** try a different quality setting; some
   videos don't offer every format.
 

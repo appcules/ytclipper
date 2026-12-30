@@ -5,7 +5,7 @@ on your own device — no uploads, no account.
 
 ## Install
 
-- **Windows:** run `ytclipper_0.1.1_x64-setup.exe`. The installer is not
+- **Windows:** run `ytclipper_0.1.2_x64-setup.exe`. The installer is not
   code-signed yet, so SmartScreen may warn: click **More info → Run anyway**.
 - **Mac (Apple silicon):** open the `.dmg`, drag ytclipper to Applications.
   Not notarized yet, so first launch: **right-click the app → Open**.

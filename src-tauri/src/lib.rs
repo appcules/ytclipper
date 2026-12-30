@@ -97,6 +97,41 @@ fn format_selector(quality: &str) -> &'static str {
     }
 }
 
+
+fn video_id(url: &str) -> Option<String> {
+    // watch?v=ID, youtu.be/ID, /shorts/ID, /embed/ID, bare ID
+    let id_ok = |s: &str| s.len() == 11 && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if id_ok(url.trim()) { return Some(url.trim().to_string()); }
+    for marker in ["v=", "youtu.be/", "/shorts/", "/embed/", "/live/"] {
+        if let Some(pos) = url.find(marker) {
+            let rest = &url[pos + marker.len()..];
+            let id: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+            if id_ok(&id) { return Some(id); }
+        }
+    }
+    None
+}
+
+/// Files in dir whose name contains [id] (exact id match beats any
+/// whitespace guessing in titles with double spaces/commas).
+fn candidates_for(dir: &Path, id: Option<&str>) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for e in entries.flatten() {
+            let fp = e.path();
+            let name = fp.file_name().unwrap_or_default().to_string_lossy().to_string();
+            let ext_ok = ["mp4","mp3","mkv","webm"].iter().any(|x| name.to_lowercase().ends_with(&format!(".{x}")));
+            if !ext_ok { continue; }
+            let hit = match id {
+                Some(id) => name.contains(&format!("[{id}]")),
+                None => name.to_lowercase().contains("clip"),
+            };
+            if hit { out.push(fp); }
+        }
+    }
+    out
+}
+
 #[tauri::command]
 async fn clip(
     app: AppHandle,
@@ -120,11 +155,17 @@ async fn clip(
 
     let started = std::time::SystemTime::now();
     let audio = quality == "audio";
-    let template = dir.join("%(title).80B [%(id)s] clip.%(ext)s");
+    // Segment times in the name: re-clipping a different segment never
+    // collides with an old clip, and title whitespace quirks matter less.
+    let seg = format!("{}-{}", start as i64, end as i64);
+    let template = dir.join(format!("%(title).60B [%(id)s] {seg} clip.%(ext)s"));
     let mut cmd = base_cmd(&app);
     cmd.arg("--download-sections")
         .arg(format!("*{start}-{end}"))
         .arg("--force-keyframes-at-cuts")
+        // Re-clipping the same segment overwrites the old clip instead of
+        // yt-dlp silently skipping ("already downloaded").
+        .arg("--force-overwrites")
         .arg("-f")
         .arg(format_selector(&quality))
         .arg("--newline")
@@ -204,29 +245,36 @@ async fn clip(
         }
     }
     if path.as_deref().map_or(true, |p| !Path::new(p).exists()) {
-        let mut candidates: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
-        if let Ok(entries) = std::fs::read_dir(&dir) {
-            for e in entries.flatten() {
-                let fp = e.path();
-                let name = fp.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-                let ext_ok = ["mp4", "mp3", "mkv", "webm"].iter()
-                    .any(|x| name.ends_with(&format!(".{x}")));
-                if !ext_ok || !name.contains("clip") { continue; }
-                if let Ok(m) = e.metadata().and_then(|md| md.modified()) {
-                    if m >= started - std::time::Duration::from_secs(5) {
-                        candidates.push((m, fp));
-                    }
-                }
-            }
-        }
-        candidates.sort();
-        if let Some((_, fp)) = candidates.pop() {
+        // Whitespace in titles (double spaces) can make the reported path
+        // differ from the on-disk name. Trust the directory listing:
+        // newest file containing [video-id], modified since we started
+        // (or any match if timestamps are odd).
+        let id = video_id(&url);
+        let mut cands: Vec<(std::time::SystemTime, PathBuf)> = candidates_for(&dir, id.as_deref())
+            .into_iter()
+            .filter_map(|fp| {
+                let m = std::fs::metadata(&fp).ok()?.modified().ok()?;
+                Some((m, fp))
+            })
+            .collect();
+        cands.sort();
+        let fresh = cands.iter().rev().find(|(m, _)| *m >= started - std::time::Duration::from_secs(5));
+        if let Some((_, fp)) = fresh.or_else(|| cands.last()) {
             path = Some(fp.display().to_string());
         }
     }
     let path = match path {
         Some(p) if Path::new(&p).exists() => p,
-        Some(p) => return Err(format!("output file missing: {p}")),
+        Some(p) => {
+            let id = video_id(&url);
+            let listing: Vec<String> = candidates_for(&dir, id.as_deref())
+                .iter().map(|f| format!("{:?}", f.display().to_string())).collect();
+            return Err(format!(
+                "output file missing: reported path {:?} not found. Candidates in folder: {}",
+                p,
+                if listing.is_empty() { "(none)".into() } else { listing.join(", ") }
+            ));
+        }
         None => return Err("clip finished but output file was not reported".into()),
     };
     Ok(ClipResult {
