@@ -377,8 +377,8 @@ class MainActivity : Activity() {
                     .lastOrNull { !it.startsWith("[") && (it.endsWith(".mp4") || it.endsWith(".mp3") || it.endsWith(".mkv") || it.endsWith(".webm")) }
                 // Brief retry: after_move rename may still be settling.
                 var produced = printed?.let { File(it) }
-                repeat(10) {
-                    if (produced?.exists() == true) return@repeat
+                for (attempt in 0 until 10) {
+                    if (produced?.exists() == true) break
                     Thread.sleep(300)
                 }
                 if (produced?.exists() != true) {

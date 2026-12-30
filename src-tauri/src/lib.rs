@@ -335,7 +335,7 @@ fn clip_blocking(
             }
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
-                if let Ok(Some(st)) = child.try_wait() {
+                if let Some(st) = child.try_wait().map_err(|e| e.to_string())? {
                     // Drain any lines still in flight, then finish.
                     while let Ok(line) = rx.try_recv() {
                         let trimmed = line.trim();

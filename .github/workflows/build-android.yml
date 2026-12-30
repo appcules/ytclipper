@@ -31,7 +31,7 @@ jobs:
             {
               echo "storeFile=$GITHUB_WORKSPACE/ytclipper-release.keystore"
               printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
-              echo "keyAlias=$KEY_ALIAS"
+              printf 'keyAlias=%s\n' "$KEY_ALIAS"
               printf 'keyPassword=%s\n' "$KEY_PASSWORD"
             } > android-app/keystore.properties
             echo "Release signing configured"
