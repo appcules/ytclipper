@@ -106,3 +106,103 @@ build:windows-saas:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
       allow_failure: true
+
+build:android:
+  # Native Kotlin app in android-app/ (youtubedl-android engine).
+  # Direct-distribution APK only, never Play Store.
+  # Runs on the android branch + tags + manual on main, on Anand's
+  # self-hosted WSL2 runner (tag pdfquay-linux, zero compute minutes;
+  # enabled for this project via API). SaaS fallback below is
+  # manual-only. If WSL is off this job queues - do not silently
+  # burn SaaS minutes.
+  stage: build
+  tags:
+    - pdfquay-linux
+  rules:
+    - if: $CI_COMMIT_BRANCH == "android"
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+  variables:
+    ANDROID_HOME: "$CI_PROJECT_DIR/.android-sdk"
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  cache:
+    key: ytclipper-android
+    paths:
+      - .gradle/caches/
+      - .gradle/wrapper/
+      - .android-sdk/
+  before_script:
+    # WSL2 runner has packages preinstalled (no passwordless sudo);
+    # SaaS image needs apt. Skip apt when tools already present.
+    - |
+      if command -v java > /dev/null && command -v curl > /dev/null && command -v unzip > /dev/null; then
+        echo "System packages already present; skipping apt"
+      else
+        apt-get update -qq && apt-get install -y -qq curl unzip > /dev/null
+      fi
+    - |
+      if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+        mkdir -p "$ANDROID_HOME/cmdline-tools"
+        curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+        unzip -q /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+        mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+      fi
+    - export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+    - |
+      if [ -d "$ANDROID_HOME/platforms/android-35" ] && [ -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+        echo "Android SDK packages cached; skipping sdkmanager"
+      else
+        yes | sdkmanager --licenses > /dev/null 2>&1 || true
+        sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+      fi
+    - java -version 2>&1 | head -1
+  script:
+    - |
+      if [ -z "$YTCLIPPER_ANDROID_KEYSTORE_BASE64" ]; then
+        echo "ERROR: YTCLIPPER_ANDROID_KEYSTORE_BASE64 CI variable is not set" >&2; exit 1
+      fi
+      echo "$YTCLIPPER_ANDROID_KEYSTORE_BASE64" | base64 -d > "$CI_PROJECT_DIR/ytclipper-release.keystore"
+      {
+        echo "storeFile=$CI_PROJECT_DIR/ytclipper-release.keystore"
+        echo "storePassword=$YTCLIPPER_ANDROID_KEYSTORE_PASSWORD"
+        echo "keyAlias=$YTCLIPPER_ANDROID_KEY_ALIAS"
+        echo "keyPassword=$YTCLIPPER_ANDROID_KEY_PASSWORD"
+      } > android-app/keystore.properties
+    - cd android-app && ./gradlew assembleRelease --no-daemon
+    - cd "$CI_PROJECT_DIR"
+    - mkdir -p dist
+    - |
+      version=$(grep -o '"version": *"[^"]*"' package.json | head -1 | cut -d'"' -f4)
+      apk=$(find android-app/app/build/outputs/apk/release -name "*.apk" | head -1)
+      cp "$apk" "dist/ytclipper_${version}_android-arm64.apk"
+      ls -lh dist/
+      # Direct (non-zip) download via Generic Package Registry, same as Windows.
+      curl --fail --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+        --upload-file "dist/ytclipper_${version}_android-arm64.apk" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/ytclipper/$version/ytclipper_${version}_android-arm64.apk"
+      echo "direct download uploaded: ytclipper_${version}_android-arm64.apk (see Packages)"
+  artifacts:
+    name: "ytclipper-android-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - dist/ytclipper_*_android-arm64.apk
+    expire_in: 30 days
+
+build:android-saas:
+  # Manual fallback on GitLab SaaS (burns compute minutes): only when
+  # Anand's WSL2 runner is unavailable and he approves.
+  extends: build:android
+  image: eclipse-temurin:17-jdk
+  tags:
+    - saas-linux-medium-amd64
+  rules:
+    - if: $CI_COMMIT_BRANCH == "android"
+      when: manual
+      allow_failure: true
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
