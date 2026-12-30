@@ -118,6 +118,7 @@ async fn clip(
     };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
+    let started = std::time::SystemTime::now();
     let audio = quality == "audio";
     let template = dir.join("%(title).80B [%(id)s] clip.%(ext)s");
     let mut cmd = base_cmd(&app);
@@ -127,6 +128,9 @@ async fn clip(
         .arg("-f")
         .arg(format_selector(&quality))
         .arg("--newline")
+        // Ask yt-dlp for the actual final path instead of guessing it from
+        // progress lines (merge/sanitization can rename the output).
+        .args(["--no-simulate", "--print", "after_move:filepath"])
         .arg("-o")
         .arg(&template);
     if audio {
@@ -155,6 +159,7 @@ async fn clip(
 
     // Stream yt-dlp/ffmpeg output to the UI log; remember the final file.
     let mut final_path: Option<String> = None;
+    let mut printed_path: Option<String> = None;
     if let Some(stdout) = child.stdout.take() {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             let trimmed = line.trim();
@@ -164,6 +169,13 @@ async fn clip(
                 final_path = Some(rest.to_string());
             } else if let Some(rest) = trimmed.strip_prefix("[ExtractAudio] Destination: ") {
                 final_path = Some(rest.to_string());
+            }
+            // --print after_move:filepath emits one bare path line at the end.
+            if !trimmed.starts_with('[')
+                && (trimmed.ends_with(".mp4") || trimmed.ends_with(".mp3")
+                    || trimmed.ends_with(".mkv") || trimmed.ends_with(".webm"))
+            {
+                printed_path = Some(trimmed.to_string());
             }
             if !trimmed.is_empty() {
                 let _ = app.emit("ytclipper-progress", trimmed.to_string());
@@ -180,12 +192,43 @@ async fn clip(
             "yt-dlp exited with {status}. {last} (try “Update yt-dlp”)"
         ));
     }
-    let path = final_path.ok_or("clip finished but output file was not reported")?;
-    // With --force-keyframes-at-cuts the merged file is the final artifact;
-    // make sure it exists before claiming success.
-    if !Path::new(&path).exists() {
-        return Err(format!("output file missing: {path}"));
+    // Prefer yt-dlp's own after_move path; fall back to progress-line
+    // parsing, then to scanning the output folder for the newest clip
+    // file (merge renaming/sanitization has bitten us here).
+    let mut path = printed_path.or(final_path);
+    if path.as_deref().map_or(true, |p| !Path::new(p).exists()) {
+        // Brief retry in case the merge move is still settling.
+        for _ in 0..10 {
+            if path.as_deref().map_or(false, |p| Path::new(p).exists()) { break; }
+            std::thread::sleep(std::time::Duration::from_millis(300));
+        }
     }
+    if path.as_deref().map_or(true, |p| !Path::new(p).exists()) {
+        let mut candidates: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for e in entries.flatten() {
+                let fp = e.path();
+                let name = fp.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+                let ext_ok = ["mp4", "mp3", "mkv", "webm"].iter()
+                    .any(|x| name.ends_with(&format!(".{x}")));
+                if !ext_ok || !name.contains("clip") { continue; }
+                if let Ok(m) = e.metadata().and_then(|md| md.modified()) {
+                    if m >= started - std::time::Duration::from_secs(5) {
+                        candidates.push((m, fp));
+                    }
+                }
+            }
+        }
+        candidates.sort();
+        if let Some((_, fp)) = candidates.pop() {
+            path = Some(fp.display().to_string());
+        }
+    }
+    let path = match path {
+        Some(p) if Path::new(&p).exists() => p,
+        Some(p) => return Err(format!("output file missing: {p}")),
+        None => return Err("clip finished but output file was not reported".into()),
+    };
     Ok(ClipResult {
         path,
         dir: dir.display().to_string(),
