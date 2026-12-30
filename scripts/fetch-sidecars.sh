@@ -18,13 +18,21 @@ echo "Fetching sidecars for $TRIPLE …"
 curl -fsSL -o "yt-dlp-$TRIPLE" \
   "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YTDLP"
 
-# Static ffmpeg builds (BtbN). Pin/checksum before a public release.
+# Static ffmpeg. BtbN has no macOS builds, so Darwin uses eugeneware/
+# ffmpeg-static (pinned); Linux uses BtbN. Pin/checksum before release.
 case "$(uname -s)" in
-  Darwin) FFMPEG_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-macos${FFMPEG_ARCH}-gpl.tar.xz" ;;
-  Linux)  FFMPEG_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux${FFMPEG_ARCH}-gpl.tar.xz" ;;
+  Darwin)
+    case "$FFMPEG_ARCH" in arm64) FF_ARCH=arm64 ;; x64) FF_ARCH=x64 ;; esac
+    curl -fsSL -o "ffmpeg-$TRIPLE" \
+      "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-$FF_ARCH" || {
+      echo "ffmpeg fetch failed — download a static build manually and save as ffmpeg-$TRIPLE"; exit 1; }
+    ;;
+  Linux)
+    curl -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux${FFMPEG_ARCH}-gpl.tar.xz" \
+      | tar -xJ --strip-components=2 -O "*/bin/ffmpeg" > "ffmpeg-$TRIPLE" || {
+      echo "ffmpeg fetch failed — download a static build manually and save as ffmpeg-$TRIPLE"; exit 1; }
+    ;;
 esac
-curl -fsSL "$FFMPEG_URL" | tar -xJ --strip-components=2 -O "*/bin/ffmpeg" > "ffmpeg-$TRIPLE" || {
-  echo "ffmpeg fetch failed — download a static build manually and save as ffmpeg-$TRIPLE"; exit 1; }
 
 # deno: JS runtime yt-dlp needs for full YouTube format access.
 curl -fsSL -o deno.zip "https://github.com/denoland/deno/releases/latest/download/$DENO.zip"
