@@ -312,7 +312,7 @@ fn clip_blocking(
     let deadline = Instant::now() + timeout;
     let mut final_path: Option<String> = None;
     let mut printed_path: Option<String> = None;
-    let status = loop {
+    let status = 'outer: loop {
         match rx.recv_timeout(Duration::from_millis(500)) {
             Ok(line) => {
             let trimmed = line.trim();
@@ -358,7 +358,22 @@ fn clip_blocking(
                 }
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                break child.wait().map_err(|e| e.to_string())?;
+                // Stdout closed but process may still be alive (e.g. ffmpeg
+                // merge). Poll with the same deadline; never wait unbounded.
+                loop {
+                    if let Some(st) = child.try_wait().map_err(|e| e.to_string())? {
+                        break 'outer st;
+                    }
+                    if Instant::now() >= deadline {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return Err(format!(
+                            "Clipping timed out after {} minutes and yt-dlp was stopped. Try a shorter segment or lower quality.",
+                            timeout.as_secs() / 60
+                        ));
+                    }
+                    std::thread::sleep(Duration::from_millis(200));
+                }
             }
         }
     };

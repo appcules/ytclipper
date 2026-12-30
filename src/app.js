@@ -46,7 +46,7 @@ function resolveUrl(raw) {
     return null;
   }
   if (n.url !== raw) log("Using URL: " + n.url);
-  if (n.start != null && (!$("start").value.trim() || $("start").value.trim() === "0:30")) {
+  if (n.start != null && (!$("start").value.trim())) {
     $("start").value = fmt(n.start);
     showDuration();
     log("Start set from link timestamp: " + fmt(n.start));

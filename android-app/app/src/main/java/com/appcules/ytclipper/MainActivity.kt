@@ -69,7 +69,7 @@ class MainActivity : Activity() {
     private fun handleShareIntent(intent: Intent?) {
         val text = intent?.getStringExtra(Intent.EXTRA_TEXT) ?: return
         // Shared text often wraps the URL in a sentence; pull the URL out.
-        val url = Regex("""https?://\S+""").find(text)?.value ?: text
+        val url = Regex("""https?://\S+""").find(text)?.value?.trimEnd('.', ',', ')', ']', '"', '\'', '!') ?: text
         urlInput.setText(url)
     }
 
@@ -223,7 +223,7 @@ class MainActivity : Activity() {
 
     // ---------- URL / time parsing (mirrors desktop normalize.js) ----------
 
-    private data class Normalized(val url: String, val startSeconds: Int?)
+    private data class Normalized(val url: String, val startSeconds: Int?, val id: String)
 
     private fun normalizeUrl(raw: String): Normalized? {
         var s = raw.trim()
@@ -233,7 +233,7 @@ class MainActivity : Activity() {
         // here from a validated 11-char ID ever reaches yt-dlp.
         if (s.isEmpty() || s.startsWith("-") || s.any { it.isWhitespace() }) return null
         val idRe = Regex("^[A-Za-z0-9_-]{11}$")
-        if (idRe.matches(s)) return Normalized("https://www.youtube.com/watch?v=$s", null)
+        if (idRe.matches(s)) return Normalized("https://www.youtube.com/watch?v=$s", null, s)
         if (!s.startsWith("http://", true) && !s.startsWith("https://", true)) s = "https://$s"
         val uri = try { Uri.parse(s) } catch (e: Exception) { return null }
         val host = (uri.host ?: return null)
@@ -242,7 +242,7 @@ class MainActivity : Activity() {
         val t = parseTimestamp(uri.getQueryParameter("t") ?: uri.getQueryParameter("start"))
         fun done(id: String?) =
             if (id != null && idRe.matches(id))
-                Normalized("https://www.youtube.com/watch?v=$id", t) else null
+                Normalized("https://www.youtube.com/watch?v=$id", t, id) else null
         return when {
             host == "youtu.be" -> done(parts.getOrNull(0))
             host != "youtube.com" && host != "youtube-nocookie.com" -> null
@@ -356,7 +356,7 @@ class MainActivity : Activity() {
                     } else {
                         addOption("--merge-output-format", "mp4")
                     }
-                    addOption("-o", File(outDir, "%(title)s [%(id)s] clip.%(ext)s").absolutePath)
+                    addOption("-o", File(outDir, "%(title)s [%(id)s] $start-$end clip.%(ext)s").absolutePath)
                     // Trust yt-dlp's own final path (desktop 0.1.1 lesson:
                     // constructed filenames mismatch on odd titles).
                     addOption("--print", "after_move:filepath")
@@ -374,11 +374,18 @@ class MainActivity : Activity() {
                 }
                 val printed = response.out.lineSequence()
                     .map { it.trim() }
-                    .lastOrNull { it.startsWith("/") && File(it).exists() }
-                val produced = printed?.let { File(it) }
-                    ?: outDir.listFiles()
-                        ?.filter { it.absolutePath !in before && it.isFile }
+                    .lastOrNull { !it.startsWith("[") && (it.endsWith(".mp4") || it.endsWith(".mp3") || it.endsWith(".mkv") || it.endsWith(".webm")) }
+                // Brief retry: after_move rename may still be settling.
+                var produced = printed?.let { File(it) }
+                repeat(10) {
+                    if (produced?.exists() == true) return@repeat
+                    Thread.sleep(300)
+                }
+                if (produced?.exists() != true) {
+                    produced = outDir.listFiles()
+                        ?.filter { it.absolutePath !in before && it.isFile && it.name.contains("[${n.id}]") && it.name.contains("$start-$end clip") }
                         ?.maxByOrNull { it.lastModified() }
+                }
                 runOnUiThread {
                     clipButton.isEnabled = true
                     progressBar.progress = 100
