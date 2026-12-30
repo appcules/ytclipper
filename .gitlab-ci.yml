@@ -1,0 +1,90 @@
+# ytclipper CI
+# build:windows — NSIS installer on self-hosted runner on Anand's PC
+# (tag pdfquay-windows, runner shared with pdfquay project; zero compute
+# minutes). Runs on push to main and tags. Unsigned: SmartScreen warns.
+# No updater artifacts configured, so no signing key needed.
+# build:windows-saas — manual fallback, burns GitLab compute minutes.
+
+stages:
+  - build
+
+variables:
+  CARGO_TERM_COLOR: "always"
+  CARGO_INCREMENTAL: "0"
+
+build:windows:
+  stage: build
+  variables:
+    GIT_CLEAN_FLAGS: "-ffdx -e .cargo/ -e .rustup/ -e .npm/ -e node_modules/ -e src-tauri/target/ -e src-tauri/binaries/"
+  tags:
+    - pdfquay-windows
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  cache:
+    key: ytclipper-windows
+    paths:
+      - .rustup/
+      - .cargo/bin/
+      - .cargo/registry/
+      - .cargo/git/
+      - .npm/
+      - src-tauri/target/
+      - src-tauri/binaries/
+  before_script:
+    - |
+      $ErrorActionPreference = 'Stop'
+      $env:CARGO_HOME = Join-Path $env:CI_PROJECT_DIR '.cargo'
+      $env:RUSTUP_HOME = Join-Path $env:CI_PROJECT_DIR '.rustup'
+      $env:PATH = "$env:CARGO_HOME\bin;C:\Program Files\nodejs;$env:PATH"
+      if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js not found on runner' }
+      if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+        Write-Host 'Rust not found; installing via rustup...'
+        $rustupInit = Join-Path $env:TEMP 'rustup-init.exe'
+        Invoke-WebRequest -Uri 'https://win.rustup.rs/x86_64' -OutFile $rustupInit
+        & $rustupInit -y --profile minimal --default-toolchain stable-x86_64-pc-windows-msvc
+        if ($LASTEXITCODE -ne 0) { throw "rustup-init failed $LASTEXITCODE" }
+      }
+      Write-Host "node $(node --version), npm $(npm --version)"
+      Write-Host "rustc $(rustc --version)"
+  script:
+    - |
+      $ErrorActionPreference = 'Stop'
+      $env:CARGO_HOME = Join-Path $env:CI_PROJECT_DIR '.cargo'
+      $env:RUSTUP_HOME = Join-Path $env:CI_PROJECT_DIR '.rustup'
+      $env:PATH = "$env:CARGO_HOME\bin;C:\Program Files\nodejs;$env:PATH"
+      function Invoke-Checked([string]$What, [scriptblock]$Cmd) {
+        & $Cmd
+        if ($LASTEXITCODE -ne 0) { Write-Host "$What failed with exit code $LASTEXITCODE"; exit $LASTEXITCODE }
+      }
+      Remove-Item -ErrorAction SilentlyContinue 'src-tauri\target\release\bundle\nsis\ytclipper_*'
+      Invoke-Checked 'npm ci' { npm ci --cache .npm --prefer-offline }
+      $triple = 'x86_64-pc-windows-msvc'
+      $haveSidecars = (Test-Path "src-tauri\binaries\yt-dlp-$triple.exe") -and (Test-Path "src-tauri\binaries\ffmpeg-$triple.exe") -and (Test-Path "src-tauri\binaries\deno-$triple.exe")
+      if ($haveSidecars) {
+        Write-Host 'Sidecars already present (cache); skipping fetch'
+        & "src-tauri\binaries\yt-dlp-$triple.exe" --version
+      } else {
+        Invoke-Checked 'fetch-sidecars' { powershell -ExecutionPolicy Bypass -File .\scripts\fetch-sidecars.ps1 }
+      }
+      Invoke-Checked 'tauri build' { npm run tauri build -- --bundles nsis }
+      $built = Get-ChildItem 'src-tauri\target\release\bundle\nsis\ytclipper_*.exe'
+      if ($built.Count -lt 1) { Write-Host 'ERROR: no installer built'; exit 1 }
+      $built | ForEach-Object { Write-Host "built: $($_.Name) ($([math]::Round($_.Length / 1MB, 1)) MB)" }
+  artifacts:
+    name: "ytclipper-windows-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - src-tauri/target/release/bundle/nsis/ytclipper_*.exe
+    expire_in: 30 days
+
+build:windows-saas:
+  extends: build:windows
+  tags:
+    - saas-windows-medium-amd64
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true

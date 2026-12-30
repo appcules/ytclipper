@@ -1,0 +1,41 @@
+# ytclipper macOS build (GitHub Actions) — manual-only.
+# Needs a private GitHub mirror of this repo (not created yet; Anand's
+# go-ahead required). Apple-silicon dmg, unsigned/unnotarized for now.
+name: build-macos
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build-macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: macos-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: macos-cargo-
+      - run: npm ci
+      - run: ./scripts/fetch-sidecars.sh
+      - name: Generate icns
+        run: npx tauri icon src-tauri/icons/icon.png
+      - run: npx tauri build --target aarch64-apple-darwin --bundles dmg,app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytclipper-macos
+          path: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          retention-days: 30
