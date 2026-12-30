@@ -227,7 +227,11 @@ class MainActivity : Activity() {
 
     private fun normalizeUrl(raw: String): Normalized? {
         var s = raw.trim()
-        if (s.isEmpty()) return null
+        // Argument-injection guard (desktop 0.1.3 parity): input that could
+        // be parsed as a yt-dlp flag (e.g. --exec=...) or contains
+        // whitespace is never a link. Only a canonical watch URL built
+        // here from a validated 11-char ID ever reaches yt-dlp.
+        if (s.isEmpty() || s.startsWith("-") || s.any { it.isWhitespace() }) return null
         val idRe = Regex("^[A-Za-z0-9_-]{11}$")
         if (idRe.matches(s)) return Normalized("https://www.youtube.com/watch?v=$s", null)
         if (!s.startsWith("http://", true) && !s.startsWith("https://", true)) s = "https://$s"
@@ -357,6 +361,11 @@ class MainActivity : Activity() {
                     // constructed filenames mismatch on odd titles).
                     addOption("--print", "after_move:filepath")
                     addOption("--no-simulate")
+                    // Defense in depth: options precede the URL in
+                    // youtubedl-android's buildCommand(), so "--" makes
+                    // yt-dlp treat the (already canonicalized) URL as a
+                    // positional argument, never as a flag.
+                    addOption("--")
                 }
                 val before = outDir.listFiles()?.map { it.absolutePath }?.toSet() ?: emptySet()
                 val response = YoutubeDL.getInstance().execute(request, "clip") { progress, _, line ->

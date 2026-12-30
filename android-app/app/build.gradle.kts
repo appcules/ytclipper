@@ -23,8 +23,8 @@ android {
         applicationId = "com.appcules.ytclipper"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.3"
         // arm64 only: Anand's phone + virtually all modern Androids.
         // Keeps the bundled Python/ffmpeg payload to one ABI.
         ndk {
