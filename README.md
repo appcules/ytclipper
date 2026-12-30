@@ -93,8 +93,11 @@ Notes:
 - `src-tauri/icons/icon.icns` is not committed yet; generate the full icon
   set from `src-tauri/icons/icon.png` with `npm run tauri icon <png>` on a
   Mac before the first Mac build (the config already references it).
-- Pin and checksum sidecar versions in the fetch scripts before a public
-  release; they currently pull "latest".
+- Sidecars are pinned to exact upstream releases and SHA-256 verified in
+  the fetch scripts (yt-dlp 2026.12.12, deno v2.9.10, ffmpeg BtbN
+  autobuild-2026-12-29-12-42 / ffmpeg-static b6.1.1 on macOS). Bump the
+  pins in both scripts and `.gitlab-ci.yml` together. ffmpeg is a GPL
+  build; its license text ships in the app bundle.
 - **Signing/notarization is not set up yet.** Windows installers will show
   SmartScreen warnings until signed with the Appcules code-signing cert;
   Mac builds need Developer ID signing + notarization or Gatekeeper will

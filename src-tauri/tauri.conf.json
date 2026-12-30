@@ -27,6 +27,9 @@
       "binaries/ffmpeg",
       "binaries/deno"
     ],
+    "resources": [
+      "binaries/ffmpeg-LICENSE.txt"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -58,5 +61,5 @@
   },
   "identifier": "com.appcules.ytclipper",
   "productName": "ytclipper",
-  "version": "0.1.2"
+  "version": "0.1.3"
 }

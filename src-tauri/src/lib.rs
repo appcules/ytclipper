@@ -1,7 +1,9 @@
 use serde::Serialize;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 
@@ -58,13 +60,85 @@ struct VideoInfo {
     thumbnail: Option<String>,
 }
 
+/// Validate user input and return the canonical watch URL. Anything that
+/// does not contain a plausible YouTube video ID is rejected here (and in
+/// the frontend), so raw text can never reach yt-dlp as an option
+/// (argument injection, e.g. a pasted "--exec=..." string).
+fn canonical_url(url: &str) -> Result<String, String> {
+    let u = url.trim();
+    if u.is_empty() || u.starts_with('-') || u.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("That doesn't look like a YouTube link. Paste a youtube.com or youtu.be video URL.".into());
+    }
+    match video_id(u) {
+        Some(id) => Ok(format!("https://www.youtube.com/watch?v={id}")),
+        None => Err("That doesn't look like a YouTube link. Paste a youtube.com or youtu.be video URL.".into()),
+    }
+}
+
+#[allow(dead_code)]
+struct CmdOutput {
+    success: bool,
+    status: String,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+}
+
+/// Run a command to completion with a hard timeout (kills the child).
+/// Callers run this inside spawn_blocking so the async executor is free.
+fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Result<CmdOutput, String> {
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| format!("could not run yt-dlp: {e}"))?;
+    let mut out_pipe = child.stdout.take();
+    let out_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(p) = out_pipe.as_mut() { let _ = p.read_to_end(&mut buf); }
+        buf
+    });
+    let mut err_pipe = child.stderr.take();
+    let err_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(p) = err_pipe.as_mut() { let _ = p.read_to_end(&mut buf); }
+        buf
+    });
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(format!(
+                        "yt-dlp timed out after {}s and was stopped. Check your connection and try again.",
+                        timeout.as_secs()
+                    ));
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    };
+    Ok(CmdOutput {
+        success: status.success(),
+        status: status.to_string(),
+        stdout: out_thread.join().unwrap_or_default(),
+        stderr: err_thread.join().unwrap_or_default(),
+    })
+}
+
 #[tauri::command]
 async fn fetch_info(app: AppHandle, url: String) -> Result<VideoInfo, String> {
-    let output = base_cmd(&app)
-        .args(["--dump-json", "--no-warnings", &url])
-        .output()
-        .map_err(|e| format!("could not run yt-dlp: {e}"))?;
-    if !output.status.success() {
+    let url = canonical_url(&url)?;
+    tauri::async_runtime::spawn_blocking(move || fetch_info_blocking(app, url))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn fetch_info_blocking(app: AppHandle, url: String) -> Result<VideoInfo, String> {
+    let mut cmd = base_cmd(&app);
+    cmd.args(["--dump-json", "--no-warnings", "--", &url]);
+    let output = run_with_timeout(cmd, Duration::from_secs(60))?;
+    if !output.success {
         return Err(String::from_utf8_lossy(&output.stderr)
             .lines()
             .last()
@@ -141,9 +215,35 @@ async fn clip(
     quality: String,
     out_dir: Option<String>,
 ) -> Result<ClipResult, String> {
-    if end <= start {
-        return Err("end must be after start".into());
+    // Validate at the command boundary; never trust the frontend.
+    if !start.is_finite() || !end.is_finite() || start < 0.0 || end <= start || end > 604_800.0 {
+        return Err("invalid start/end times (start must be >= 0, end after start, within 7 days)".into());
     }
+    let url = canonical_url(&url)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        clip_blocking(app, url, start, end, quality, out_dir)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn fmt_seg_time(t: f64) -> String {
+    if t.fract() == 0.0 {
+        format!("{}", t as i64)
+    } else {
+        let s = format!("{t:.2}");
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    }
+}
+
+fn clip_blocking(
+    app: AppHandle,
+    url: String,
+    start: f64,
+    end: f64,
+    quality: String,
+    out_dir: Option<String>,
+) -> Result<ClipResult, String> {
     let dir: PathBuf = match out_dir {
         Some(d) if !d.trim().is_empty() => PathBuf::from(d),
         _ => app
@@ -157,7 +257,7 @@ async fn clip(
     let audio = quality == "audio";
     // Segment times in the name: re-clipping a different segment never
     // collides with an old clip, and title whitespace quirks matter less.
-    let seg = format!("{}-{}", start as i64, end as i64);
+    let seg = format!("{}-{}", fmt_seg_time(start), fmt_seg_time(end));
     let template = dir.join(format!("%(title).60B [%(id)s] {seg} clip.%(ext)s"));
     let mut cmd = base_cmd(&app);
     cmd.arg("--download-sections")
@@ -179,7 +279,7 @@ async fn clip(
     } else {
         cmd.args(["--merge-output-format", "mp4"]);
     }
-    cmd.arg(&url)
+    cmd.arg("--").arg(&url)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
@@ -191,7 +291,6 @@ async fn clip(
     let stderr_thread = child.stderr.take().map(|stderr| {
         std::thread::spawn(move || {
             let mut buf = String::new();
-            use std::io::Read;
             let mut stderr = stderr;
             let _ = stderr.read_to_string(&mut buf);
             buf
@@ -199,10 +298,23 @@ async fn clip(
     });
 
     // Stream yt-dlp/ffmpeg output to the UI log; remember the final file.
+    // Lines arrive over a channel so we can enforce a hard timeout and
+    // kill a hung yt-dlp instead of blocking forever.
+    let (tx, rx) = mpsc::channel::<String>();
+    if let Some(stdout) = child.stdout.take() {
+        std::thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if tx.send(line).is_err() { break; }
+            }
+        });
+    }
+    let timeout = Duration::from_secs(3600);
+    let deadline = Instant::now() + timeout;
     let mut final_path: Option<String> = None;
     let mut printed_path: Option<String> = None;
-    if let Some(stdout) = child.stdout.take() {
-        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+    let status = loop {
+        match rx.recv_timeout(Duration::from_millis(500)) {
+            Ok(line) => {
             let trimmed = line.trim();
             if let Some(rest) = trimmed.strip_prefix("[Merger] Merging formats into \"") {
                 final_path = Some(rest.trim_end_matches('"').to_string());
@@ -221,9 +333,35 @@ async fn clip(
             if !trimmed.is_empty() {
                 let _ = app.emit("ytclipper-progress", trimmed.to_string());
             }
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if let Ok(Some(st)) = child.try_wait() {
+                    // Drain any lines still in flight, then finish.
+                    while let Ok(line) = rx.try_recv() {
+                        let trimmed = line.trim();
+                        if !trimmed.starts_with('[')
+                            && (trimmed.ends_with(".mp4") || trimmed.ends_with(".mp3")
+                                || trimmed.ends_with(".mkv") || trimmed.ends_with(".webm"))
+                        {
+                            printed_path = Some(trimmed.to_string());
+                        }
+                    }
+                    break st;
+                }
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(format!(
+                        "Clipping timed out after {} minutes and yt-dlp was stopped. Try a shorter segment or lower quality.",
+                        timeout.as_secs() / 60
+                    ));
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                break child.wait().map_err(|e| e.to_string())?;
+            }
         }
-    }
-    let status = child.wait().map_err(|e| e.to_string())?;
+    };
     if !status.success() {
         let err = stderr_thread
             .and_then(|t| t.join().ok())
@@ -241,14 +379,14 @@ async fn clip(
         // Brief retry in case the merge move is still settling.
         for _ in 0..10 {
             if path.as_deref().map_or(false, |p| Path::new(p).exists()) { break; }
-            std::thread::sleep(std::time::Duration::from_millis(300));
+            std::thread::sleep(Duration::from_millis(300));
         }
     }
     if path.as_deref().map_or(true, |p| !Path::new(p).exists()) {
         // Whitespace in titles (double spaces) can make the reported path
         // differ from the on-disk name. Trust the directory listing:
-        // newest file containing [video-id], modified since we started
-        // (or any match if timestamps are odd).
+        // newest file containing [video-id] and this segment's times,
+        // modified since we started.
         let id = video_id(&url);
         let mut cands: Vec<(std::time::SystemTime, PathBuf)> = candidates_for(&dir, id.as_deref())
             .into_iter()
@@ -257,9 +395,16 @@ async fn clip(
                 Some((m, fp))
             })
             .collect();
+        // Only accept a file for THIS segment modified since we started.
+        // Never fall back to an older clip of the same video: that reports
+        // success with the wrong segment.
+        let seg_marker = format!(" {seg} clip");
+        cands.retain(|(m, fp)| {
+            *m >= started - Duration::from_secs(5)
+                && fp.file_name().unwrap_or_default().to_string_lossy().contains(&seg_marker)
+        });
         cands.sort();
-        let fresh = cands.iter().rev().find(|(m, _)| *m >= started - std::time::Duration::from_secs(5));
-        if let Some((_, fp)) = fresh.or_else(|| cands.last()) {
+        if let Some((_, fp)) = cands.last() {
             path = Some(fp.display().to_string());
         }
     }
@@ -285,20 +430,23 @@ async fn clip(
 
 #[tauri::command]
 async fn update_ytdlp(app: AppHandle) -> Result<String, String> {
-    let output = Command::new(sidecar(&app, "yt-dlp"))
-        .arg("--update")
-        .output()
-        .map_err(|e| format!("could not run yt-dlp: {e}"))?;
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    if output.status.success() {
-        Ok(text.trim().to_string())
-    } else {
-        Err(text.trim().to_string())
-    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cmd = Command::new(sidecar(&app, "yt-dlp"));
+        cmd.arg("--update");
+        let output = run_with_timeout(cmd, Duration::from_secs(180))?;
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        if output.success {
+            Ok(text.trim().to_string())
+        } else {
+            Err(text.trim().to_string())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

@@ -10,7 +10,14 @@ function parseTime(s) {
   if (!s) return null;
   if (/^\d+(\.\d+)?$/.test(s)) return parseFloat(s);
   const parts = s.split(":");
-  if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) return null;
+  if (parts.length > 3) return null;
+  // Only the last component may be fractional; non-leading ones are < 60
+  // (so "1:90" and "1.5:30" are rejected, not silently reinterpreted).
+  for (let i = 0; i < parts.length; i++) {
+    const last = i === parts.length - 1;
+    if (!(last ? /^\d+(\.\d+)?$/ : /^\d+$/).test(parts[i])) return null;
+    if (i > 0 && parseFloat(parts[i]) >= 60) return null;
+  }
   return parts.reduce((acc, p) => acc * 60 + parseFloat(p), 0);
 }
 function fmt(sec) {
@@ -29,10 +36,15 @@ $("end").addEventListener("input", showDuration);
 showDuration();
 
 // Normalize pasted URL; log if changed; prefill Start from t= when Start
-// is still at its default/empty. Returns URL to hand yt-dlp.
+// is still at its default/empty. Returns canonical URL, or null if the
+// input is not a YouTube video link (never pass raw input to yt-dlp:
+// a pasted "--exec=..." string would be parsed as a yt-dlp option).
 function resolveUrl(raw) {
   const n = normalizeUrl(raw);
-  if (!n) return raw;
+  if (!n) {
+    log("That doesn't look like a YouTube link. Paste a youtube.com or youtu.be video URL.");
+    return null;
+  }
   if (n.url !== raw) log("Using URL: " + n.url);
   if (n.start != null && (!$("start").value.trim() || $("start").value.trim() === "0:30")) {
     $("start").value = fmt(n.start);
@@ -55,6 +67,7 @@ $("fetch").addEventListener("click", async () => {
   const raw = $("url").value.trim();
   if (!raw) return log("Paste a video URL first.");
   const url = resolveUrl(raw);
+  if (!url) return;
   $("fetch").disabled = true;
   try {
     const info = await invoke("fetch_info", { url });
@@ -74,9 +87,10 @@ $("pick").addEventListener("click", async () => {
 
 $("clip").addEventListener("click", async () => {
   const raw = $("url").value.trim();
-  const url = raw ? resolveUrl(raw) : raw;
+  if (!raw) return log("Paste a video URL first.");
+  const url = resolveUrl(raw);
   const start = parseTime($("start").value), end = parseTime($("end").value);
-  if (!url) return log("Paste a video URL first.");
+  if (!url) return;
   if (start == null || end == null || end <= start) return log("Invalid start/end times.");
   $("clip").disabled = true; $("open").disabled = true;
   log(`Clipping ${fmt(start)} → ${fmt(end)} …`);

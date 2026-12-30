@@ -3,7 +3,8 @@
 // treats that as a channel/tab and 404s), youtu.be/<id>, /shorts/<id>,
 // /embed/<id>, /live/<id>, /v/<id>, watch URLs with extra params.
 // Returns { url, id, start } where start is seconds from t=/start= or null,
-// or null if no video ID could be found (caller passes input through).
+// or null if no video ID could be found (caller must reject the input;
+// raw text must never reach yt-dlp, where it could parse as an option).
 (function (root) {
   const ID_RE = /^[A-Za-z0-9_-]{11}$/;
 

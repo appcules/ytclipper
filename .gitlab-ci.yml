@@ -61,9 +61,12 @@ build:windows:
       Remove-Item -Force -ErrorAction SilentlyContinue 'ytclipper_*.exe', 'ytclipper_*.msi'
       Invoke-Checked 'npm ci' { npm ci --cache .npm --prefer-offline }
       $triple = 'x86_64-pc-windows-msvc'
-      $haveSidecars = (Test-Path "src-tauri\binaries\yt-dlp-$triple.exe") -and (Test-Path "src-tauri\binaries\ffmpeg-$triple.exe") -and (Test-Path "src-tauri\binaries\deno-$triple.exe")
+      # Pinned-sidecar marker: bump together with scripts/fetch-sidecars.*
+      $pinnedMarker = 'yt-dlp=2026.12.12 deno=v2.9.10 ffmpeg-btbn=autobuild-2026-12-29-12-42'
+      $markerFile = 'src-tauri\binaries\.pinned-versions.txt'
+      $haveSidecars = (Test-Path "src-tauri\binaries\yt-dlp-$triple.exe") -and (Test-Path "src-tauri\binaries\ffmpeg-$triple.exe") -and (Test-Path "src-tauri\binaries\deno-$triple.exe") -and (Test-Path 'src-tauri\binaries\ffmpeg-LICENSE.txt') -and (Test-Path $markerFile) -and ((Get-Content $markerFile -Raw).Trim() -eq $pinnedMarker)
       if ($haveSidecars) {
-        Write-Host 'Sidecars already present (cache); skipping fetch'
+        Write-Host 'Pinned sidecars already present (cache); skipping fetch'
         & "src-tauri\binaries\yt-dlp-$triple.exe" --version
       } else {
         Invoke-Checked 'fetch-sidecars' { powershell -ExecutionPolicy Bypass -File .\scripts\fetch-sidecars.ps1 }

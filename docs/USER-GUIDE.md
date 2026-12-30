@@ -32,6 +32,9 @@ All of these are normalized to the same video before downloading:
 A timestamp in the link (`&t=9900`, `&t=2h45m0s`, `?start=90`) pre-fills
 the Start field if you haven't changed it.
 
+Only YouTube video links are accepted (since 0.1.3): anything else is
+rejected with a message instead of being handed to the downloader.
+
 ## Start, End, Quality
 
 - Times accept seconds (`90`), `mm:ss` (`1:30`), or `hh:mm:ss` (`2:45:00`).
@@ -69,6 +72,11 @@ place. No reinstall needed.
 - **"Output file missing":** fixed in 0.1.2 (segment times in filenames,
   re-clips overwrite, and the app verifies against the actual folder
   listing). If it ever recurs, the error now lists candidate files found.
+  Since 0.1.3 the app also never reports an older clip as the new one.
+- **Timed out:** since 0.1.3, a stuck download is stopped automatically
+  (Fetch info after 60 seconds, clipping after 60 minutes) instead of
+  hanging. Check your connection and retry, or use a shorter segment /
+  lower quality.
 - **No audio or wrong quality:** try a different quality setting; some
   videos don't offer every format.
 
