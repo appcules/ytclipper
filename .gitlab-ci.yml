@@ -105,14 +105,14 @@ build:windows-saas:
 build:android:
   # Native Kotlin app in android-app/ (youtubedl-android engine).
   # Direct-distribution APK only, never Play Store.
-  # Runs on the android branch + tags + manual on main. SaaS Linux
-  # runner for now (Anand's WSL2 pdfquay-linux runner is enabled for
-  # this project but was offline 2026-12-29; switch tags to
-  # pdfquay-linux when it is back to save compute minutes).
+  # Runs on the android branch + tags + manual on main, on Anand's
+  # self-hosted WSL2 runner (tag pdfquay-linux, zero compute minutes;
+  # enabled for this project via API). SaaS fallback below is
+  # manual-only. If WSL is off this job queues - do not silently
+  # burn SaaS minutes.
   stage: build
-  image: eclipse-temurin:17-jdk
   tags:
-    - saas-linux-medium-amd64
+    - pdfquay-linux
   rules:
     - if: $CI_COMMIT_BRANCH == "android"
     - if: $CI_COMMIT_TAG
@@ -129,7 +129,14 @@ build:android:
       - .gradle/wrapper/
       - .android-sdk/
   before_script:
-    - apt-get update -qq && apt-get install -y -qq curl unzip > /dev/null
+    # WSL2 runner has packages preinstalled (no passwordless sudo);
+    # SaaS image needs apt. Skip apt when tools already present.
+    - |
+      if command -v java > /dev/null && command -v curl > /dev/null && command -v unzip > /dev/null; then
+        echo "System packages already present; skipping apt"
+      else
+        apt-get update -qq && apt-get install -y -qq curl unzip > /dev/null
+      fi
     - |
       if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
         mkdir -p "$ANDROID_HOME/cmdline-tools"
@@ -176,3 +183,21 @@ build:android:
     paths:
       - dist/ytclipper_*_android-arm64.apk
     expire_in: 30 days
+
+build:android-saas:
+  # Manual fallback on GitLab SaaS (burns compute minutes): only when
+  # Anand's WSL2 runner is unavailable and he approves.
+  extends: build:android
+  image: eclipse-temurin:17-jdk
+  tags:
+    - saas-linux-medium-amd64
+  rules:
+    - if: $CI_COMMIT_BRANCH == "android"
+      when: manual
+      allow_failure: true
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
