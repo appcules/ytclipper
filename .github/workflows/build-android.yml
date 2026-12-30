@@ -1,0 +1,55 @@
+# ytclipper Android build (GitHub Actions). Signed arm64 release APK,
+# direct distribution only, never Google Play. Signing keystore comes
+# from Actions secrets; without secrets the APK falls back to debug
+# signing (forks), which will not update over the official APK.
+name: build-android
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Write signing config from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.YTCLIPPER_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.YTCLIPPER_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.YTCLIPPER_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.YTCLIPPER_ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/ytclipper-release.keystore"
+            {
+              echo "storeFile=$GITHUB_WORKSPACE/ytclipper-release.keystore"
+              echo "storePassword=$KEYSTORE_PASSWORD"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "keyPassword=$KEY_PASSWORD"
+            } > android-app/keystore.properties
+            echo "Release signing configured"
+          else
+            echo "No signing secrets; APK will be debug-signed"
+          fi
+      - name: Build release APK
+        working-directory: android-app
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Rename APK with version
+        run: |
+          version=$(grep -o '"version": *"[^"]*"' package.json | head -1 | cut -d'"' -f4)
+          apk=$(find android-app/app/build/outputs/apk/release -name "*.apk" | head -1)
+          mkdir -p dist
+          cp "$apk" "dist/ytclipper_${version}_android-arm64.apk"
+          ls -lh dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ytclipper-android
+          path: dist/*.apk
+          retention-days: 30

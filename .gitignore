@@ -4,3 +4,5 @@ src-tauri/binaries/*
 !src-tauri/binaries/.gitkeep
 test-clip*.mp4
 *.part
+*.keystore
+keystore.properties

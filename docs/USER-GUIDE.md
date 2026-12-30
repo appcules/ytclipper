@@ -15,8 +15,12 @@ talking to YouTube and the app loading the video thumbnail.
 - **Mac (Apple silicon):** `.dmg`, drag to Applications. Unnotarized for
   now — first launch **right-click → Open** (or
   `xattr -dr com.apple.quarantine /Applications/ytclipper.app`).
-- ytclipper is distributed directly from appcules.com only, never through
-  the Microsoft Store / Mac App Store / Google Play.
+- **Android (arm64):** `.apk` from the same Releases page; allow installs
+  from your browser/file manager ("unknown apps") when prompted.
+- Download only from
+  [GitHub Releases](https://github.com/appcules/ytclipper/releases).
+  ytclipper is never distributed through the Microsoft Store / Mac App
+  Store / Google Play.
 
 ## Links it accepts
 

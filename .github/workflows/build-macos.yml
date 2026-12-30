@@ -1,6 +1,5 @@
-# ytclipper macOS build (GitHub Actions) — manual-only.
-# Needs a private GitHub mirror of this repo (not created yet; Anand's
-# go-ahead required). Apple-silicon dmg, unsigned/unnotarized for now.
+# ytclipper macOS build (GitHub Actions). Apple-silicon dmg,
+# unsigned/unnotarized: Gatekeeper right-click -> Open on first launch.
 name: build-macos
 on:
   workflow_dispatch:

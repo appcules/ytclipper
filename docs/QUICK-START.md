@@ -5,10 +5,16 @@ on your own device — no uploads, no account.
 
 ## Install
 
-- **Windows:** run `ytclipper_0.1.3_x64-setup.exe`. The installer is not
-  code-signed yet, so SmartScreen may warn: click **More info → Run anyway**.
+Download from [GitHub Releases](https://github.com/appcules/ytclipper/releases).
+
+- **Windows:** run `ytclipper_<version>_x64-setup.exe` (MSI also available
+  for corporate IT). The installer is not code-signed yet, so SmartScreen
+  may warn: click **More info → Run anyway**.
 - **Mac (Apple silicon):** open the `.dmg`, drag ytclipper to Applications.
   Not notarized yet, so first launch: **right-click the app → Open**.
+- **Android (arm64):** install the `.apk` from the same Releases page.
+  Android will ask you to allow installs from your browser/file manager
+  ("unknown apps") — expected for direct APKs, never Google Play.
 
 ## Clip in 4 steps
 
