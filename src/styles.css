@@ -13,7 +13,9 @@ button:disabled { opacity: .5; cursor: default; }
 .row { display: flex; gap: 8px; margin-top: 6px; }
 .row input { flex: 1; }
 .actions { margin-top: 20px; }
-.grid { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 12px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 12px; align-items: end; }
+.grid label { display: flex; flex-direction: column; justify-content: flex-end; margin-bottom: 0; }
+.grid input, .grid select { margin-top: 6px; }
 #info { display: flex; gap: 14px; align-items: center; margin-top: 16px; }
 #info[hidden] { display: none; }
 #thumb { width: 160px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; }

@@ -27,11 +27,11 @@
   </section>
 
   <div class="grid">
-    <label>Start (seconds, mm:ss or hh:mm:ss)
-      <input id="start" value="0:30" spellcheck="false">
+    <label>Start
+      <input id="start" value="0:30" placeholder="0:30" spellcheck="false">
     </label>
     <label>End
-      <input id="end" value="0:40" spellcheck="false">
+      <input id="end" value="0:40" placeholder="0:40" spellcheck="false">
     </label>
     <label>Quality
       <select id="quality">
@@ -44,6 +44,7 @@
     </label>
   </div>
   <div id="duration" class="muted"></div>
+  <div class="muted small">Times accept seconds (90), mm:ss (1:30), or hh:mm:ss.</div>
 
   <label>Save to folder
     <div class="row">
@@ -61,6 +62,7 @@
   <pre id="log" aria-live="polite"></pre>
   <p class="muted small">Only clip videos you have the right to download. Downloading may violate YouTube's Terms of Service; ytclipper is a local tool and you are responsible for how you use it.</p>
 </main>
+<script src="normalize.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

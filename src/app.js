@@ -1,6 +1,7 @@
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
+const { normalizeUrl, friendlyError } = window.ytclipperNormalize;
 const log = (line) => { const el = $("log"); el.textContent += line + "\n"; el.scrollTop = el.scrollHeight; };
 
 // Accept "90", "1:30", "1:02:30" (also "1m30s" style is NOT accepted here).
@@ -27,13 +28,33 @@ $("start").addEventListener("input", showDuration);
 $("end").addEventListener("input", showDuration);
 showDuration();
 
+// Normalize pasted URL; log if changed; prefill Start from t= when Start
+// is still at its default/empty. Returns URL to hand yt-dlp.
+function resolveUrl(raw) {
+  const n = normalizeUrl(raw);
+  if (!n) return raw;
+  if (n.url !== raw) log("Using URL: " + n.url);
+  if (n.start != null && (!$("start").value.trim() || $("start").value.trim() === "0:30")) {
+    $("start").value = fmt(n.start);
+    showDuration();
+    log("Start set from link timestamp: " + fmt(n.start));
+  }
+  return n.url;
+}
+function reportError(what, err) {
+  const friendly = friendlyError(err);
+  log(what + " failed: " + (friendly || err));
+  if (friendly) log("Details: " + err);
+}
+
 listen("ytclipper-progress", (e) => log(e.payload));
 
 let lastOutputDir = null;
 
 $("fetch").addEventListener("click", async () => {
-  const url = $("url").value.trim();
-  if (!url) return log("Paste a video URL first.");
+  const raw = $("url").value.trim();
+  if (!raw) return log("Paste a video URL first.");
+  const url = resolveUrl(raw);
   $("fetch").disabled = true;
   try {
     const info = await invoke("fetch_info", { url });
@@ -42,7 +63,7 @@ $("fetch").addEventListener("click", async () => {
     $("meta").textContent = `${info.uploader || ""} · duration ${fmt(info.duration || 0)}`;
     $("info").hidden = false;
     log(`Fetched: ${info.title} (${fmt(info.duration || 0)})`);
-  } catch (err) { log("Fetch failed: " + err); }
+  } catch (err) { reportError("Fetch", err); }
   $("fetch").disabled = false;
 });
 
@@ -52,7 +73,8 @@ $("pick").addEventListener("click", async () => {
 });
 
 $("clip").addEventListener("click", async () => {
-  const url = $("url").value.trim();
+  const raw = $("url").value.trim();
+  const url = raw ? resolveUrl(raw) : raw;
   const start = parseTime($("start").value), end = parseTime($("end").value);
   if (!url) return log("Paste a video URL first.");
   if (start == null || end == null || end <= start) return log("Invalid start/end times.");
@@ -67,7 +89,7 @@ $("clip").addEventListener("click", async () => {
     lastOutputDir = result.dir;
     $("open").disabled = false;
     log("Done: " + result.path);
-  } catch (err) { log("Clip failed: " + err); }
+  } catch (err) { reportError("Clip", err); }
   $("clip").disabled = false;
 });
 
