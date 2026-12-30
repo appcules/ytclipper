@@ -1,0 +1,14 @@
+{
+  "name": "ytclipper",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local-first YouTube segment clipper for Windows and Mac. Paste a link, set start/end, get a local MP4. No uploads, no account.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

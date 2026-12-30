@@ -1,0 +1,22 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 20px 40px; }
+h1 { margin: 0 0 4px; }
+.sub, .muted { opacity: .75; }
+.small { font-size: 12px; }
+label { display: block; margin: 16px 0 4px; font-weight: 600; }
+input, select, button { font: inherit; padding: 9px 11px; border-radius: 8px; border: 1px solid #8886; }
+input, select { width: 100%; box-sizing: border-box; font-weight: 400; }
+button { cursor: pointer; white-space: nowrap; }
+button.primary { font-weight: 700; }
+button:disabled { opacity: .5; cursor: default; }
+.row { display: flex; gap: 8px; margin-top: 6px; }
+.row input { flex: 1; }
+.actions { margin-top: 20px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 12px; }
+#info { display: flex; gap: 14px; align-items: center; margin-top: 16px; }
+#info[hidden] { display: none; }
+#thumb { width: 160px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; }
+#title { font-weight: 700; }
+#log { margin-top: 18px; padding: 12px; border: 1px solid #8886; border-radius: 8px;
+       height: 180px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; }

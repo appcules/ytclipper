@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ytclipper</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <h1>ytclipper</h1>
+  <p class="sub">Clip a segment from a YouTube video. Everything happens on your device — no uploads, no account.</p>
+
+  <label>Video URL
+    <div class="row">
+      <input id="url" type="url" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false">
+      <button id="fetch">Fetch info</button>
+    </div>
+  </label>
+
+  <section id="info" hidden>
+    <img id="thumb" alt="">
+    <div>
+      <div id="title"></div>
+      <div id="meta" class="muted"></div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <label>Start (seconds, mm:ss or hh:mm:ss)
+      <input id="start" value="0:30" spellcheck="false">
+    </label>
+    <label>End
+      <input id="end" value="0:40" spellcheck="false">
+    </label>
+    <label>Quality
+      <select id="quality">
+        <option value="best">Best available</option>
+        <option value="720">720p</option>
+        <option value="480" selected>480p (small, WhatsApp-friendly)</option>
+        <option value="360">360p</option>
+        <option value="audio">Audio only (MP3)</option>
+      </select>
+    </label>
+  </div>
+  <div id="duration" class="muted"></div>
+
+  <label>Save to folder
+    <div class="row">
+      <input id="outdir" readonly placeholder="Downloads (default)">
+      <button id="pick">Choose…</button>
+    </div>
+  </label>
+
+  <div class="row actions">
+    <button id="clip" class="primary">Clip segment</button>
+    <button id="open" disabled>Open folder</button>
+    <button id="update" title="Update the bundled yt-dlp downloader">Update yt-dlp</button>
+  </div>
+
+  <pre id="log" aria-live="polite"></pre>
+  <p class="muted small">Only clip videos you have the right to download. Downloading may violate YouTube's Terms of Service; ytclipper is a local tool and you are responsible for how you use it.</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

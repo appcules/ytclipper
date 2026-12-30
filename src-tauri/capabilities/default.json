@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability",
+  "description": "ytclipper default permissions: core window APIs and native folder dialog. All downloading/clipping happens in Rust via bundled sidecars; the webview itself makes no network requests except loading the video thumbnail image.",
+  "identifier": "default",
+  "permissions": [
+    "core:default",
+    "dialog:allow-open"
+  ],
+  "windows": ["main"]
+}
