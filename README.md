@@ -8,6 +8,13 @@ small MP4 (or MP3) saved on your own machine — ready to share on WhatsApp.
 entirely on your device. The only network traffic is yt-dlp talking to
 YouTube and the app loading the video thumbnail.
 
+## Guides
+
+- [Quick Start](docs/QUICK-START.md)
+- [User Guide](docs/USER-GUIDE.md)
+
+Both are also summarized in-app behind the **Help** button.
+
 ## Why it exists
 
 YouTube removed its Clips feature, watch links support a start time (`t=`)

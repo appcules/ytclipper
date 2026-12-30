@@ -1,0 +1,82 @@
+# ytclipper — User Guide
+
+ytclipper saves a segment of a YouTube video as a small MP4 (or MP3) on
+your own machine, ready to share — for example on WhatsApp, since YouTube
+removed its Clips feature and watch links support a start time but no end.
+
+**Local-first:** the download and the cut happen entirely on your device.
+No uploads, no account, no server. The only network traffic is yt-dlp
+talking to YouTube and the app loading the video thumbnail.
+
+## Install
+
+- **Windows:** `ytclipper_<version>_x64-setup.exe`. Unsigned for now —
+  SmartScreen: **More info → Run anyway**.
+- **Mac (Apple silicon):** `.dmg`, drag to Applications. Unnotarized for
+  now — first launch **right-click → Open** (or
+  `xattr -dr com.apple.quarantine /Applications/ytclipper.app`).
+- ytclipper is distributed directly from appcules.com only, never through
+  the Microsoft Store / Mac App Store / Google Play.
+
+## Links it accepts
+
+All of these are normalized to the same video before downloading:
+
+- `https://www.youtube.com/watch?v=VIDEOID` (extra parameters are fine)
+- `https://youtu.be/VIDEOID`
+- `https://www.youtube.com/shorts/VIDEOID`
+- `https://www.youtube.com/embed/VIDEOID`
+- `https://www.youtube.com/VIDEOID` (missing `watch?v=` — fixed automatically)
+- Just the bare 11-character video ID
+
+A timestamp in the link (`&t=9900`, `&t=2h45m0s`, `?start=90`) pre-fills
+the Start field if you haven't changed it.
+
+## Start, End, Quality
+
+- Times accept seconds (`90`), `mm:ss` (`1:30`), or `hh:mm:ss` (`2:45:00`).
+  End must be after Start; the segment length is shown live.
+- Quality: **Best / 720p / 480p / 360p / Audio only (MP3)**.
+  480p (default) is the WhatsApp sweet spot: a 30-second clip is roughly
+  1–3 MB. Best quality can be 5–10× larger for little visible gain on a
+  phone. Audio-only is handy for dialogues and songs.
+- Cuts are frame-accurate (ffmpeg re-encodes at the cut points), so the
+  clip starts and ends exactly where you asked. Longer/higher-quality
+  clips take a little longer.
+
+## Output
+
+- Default folder: your **Downloads**. **Choose…** picks another folder.
+- Filename: `<title> [<video-id>] clip.mp4` (`.mp3` for audio).
+- **Open folder** opens the output folder after a successful clip.
+
+## Update yt-dlp button
+
+ytclipper bundles yt-dlp (the downloader), ffmpeg (the cutter), and deno
+(a JavaScript runtime yt-dlp needs). When YouTube changes something and
+clipping starts failing, click **Update yt-dlp** — it self-updates in
+place. No reinstall needed.
+
+## Troubleshooting
+
+- **404 / "link may be wrong":** check the URL; the video may be removed.
+- **Private / members-only video:** can't be clipped.
+- **Age-restricted:** can't be downloaded without a signed-in account;
+  ytclipper has no sign-in, by design.
+- **Bot-check / 403:** YouTube is rate-limiting downloads. Click
+  **Update yt-dlp**, wait a bit, retry. Downloading a lot in a short time
+  makes this more likely.
+- **"Output file missing":** fixed in 0.1.1 (the app now asks yt-dlp for
+  the real output path). If it ever recurs, check Downloads for the newest
+  `… clip.mp4` — the clip itself usually succeeded.
+- **No audio or wrong quality:** try a different quality setting; some
+  videos don't offer every format.
+
+## Rights and Terms
+
+Downloading YouTube videos generally violates YouTube's Terms of Service,
+and copyright belongs to the video owners. ytclipper is a neutral local
+tool, like yt-dlp and ffmpeg themselves. Only clip videos you have the
+right to download — your own uploads, Creative Commons / public-domain
+material, or content the creator allows saving. You are responsible for
+how you use it. Appcules does not host, proxy, or see any video data.

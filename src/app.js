@@ -104,3 +104,5 @@ $("update").addEventListener("click", async () => {
   catch (err) { log("Update failed: " + err); }
   $("update").disabled = false;
 });
+
+$("help").addEventListener("click", () => { const el = $("help-panel"); el.hidden = !el.hidden; });

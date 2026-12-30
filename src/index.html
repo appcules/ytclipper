@@ -57,8 +57,26 @@
     <button id="clip" class="primary">Clip segment</button>
     <button id="open" disabled>Open folder</button>
     <button id="update" title="Update the bundled yt-dlp downloader">Update yt-dlp</button>
+    <button id="help">Help</button>
   </div>
 
+
+  <section id="help-panel" hidden>
+    <h2>Quick Start</h2>
+    <ol>
+      <li><b>Paste the video link</b> — watch, youtu.be, Shorts, embed, or just the 11-character ID. A timestamp in the link pre-fills Start.</li>
+      <li><b>Fetch info</b> (optional) to confirm title and duration.</li>
+      <li><b>Set Start and End</b> — seconds (90), mm:ss (1:30), or hh:mm:ss. 480p is small and WhatsApp-friendly; a 30s clip is ~1–3 MB.</li>
+      <li><b>Clip segment.</b> The MP4 lands in Downloads (or your chosen folder). Open folder takes you to it.</li>
+    </ol>
+    <h2>Troubleshooting</h2>
+    <ul>
+      <li><b>Clipping suddenly breaks:</b> click <b>Update yt-dlp</b>, then retry. YouTube changes things often; this fixes most of it.</li>
+      <li><b>404:</b> link wrong or video removed. <b>Private / members-only / age-restricted:</b> can't be clipped.</li>
+      <li><b>Bot-check / 403:</b> update yt-dlp, wait a bit, retry.</li>
+    </ul>
+    <p>Everything happens on your device — no uploads, no account. Only clip videos you have the right to download; downloading may violate YouTube's Terms of Service.</p>
+  </section>
   <pre id="log" aria-live="polite"></pre>
   <p class="muted small">Only clip videos you have the right to download. Downloading may violate YouTube's Terms of Service; ytclipper is a local tool and you are responsible for how you use it.</p>
 </main>
