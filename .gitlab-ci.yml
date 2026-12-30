@@ -58,7 +58,7 @@ build:windows:
         if ($LASTEXITCODE -ne 0) { Write-Host "$What failed with exit code $LASTEXITCODE"; exit $LASTEXITCODE }
       }
       Remove-Item -ErrorAction SilentlyContinue 'src-tauri\target\release\bundle\nsis\ytclipper_*', 'src-tauri\target\release\bundle\msi\ytclipper_*'
-      Remove-Item -Recurse -Force -ErrorAction SilentlyContinue 'dist'
+      Remove-Item -Force -ErrorAction SilentlyContinue 'ytclipper_*.exe', 'ytclipper_*.msi'
       Invoke-Checked 'npm ci' { npm ci --cache .npm --prefer-offline }
       $triple = 'x86_64-pc-windows-msvc'
       $haveSidecars = (Test-Path "src-tauri\binaries\yt-dlp-$triple.exe") -and (Test-Path "src-tauri\binaries\ffmpeg-$triple.exe") -and (Test-Path "src-tauri\binaries\deno-$triple.exe")
@@ -71,23 +71,25 @@ build:windows:
       Invoke-Checked 'tauri build' { npm run tauri build -- --bundles "nsis,msi" }
       $built = @(Get-ChildItem 'src-tauri\target\release\bundle\nsis\ytclipper_*.exe') + @(Get-ChildItem 'src-tauri\target\release\bundle\msi\ytclipper_*.msi')
       if ($built.Count -lt 2) { Write-Host "ERROR: expected exe+msi, found $($built.Count)"; exit 1 }
-      # Flat dist/ so the artifact zip has installers at top level, not nested.
-      New-Item -ItemType Directory -Force dist | Out-Null
+      # Copy to project root so the artifact zip has installers at top
+      # level (GitLab preserves artifact paths; no Russian dolls).
       $built | ForEach-Object {
-        Copy-Item $_.FullName (Join-Path 'dist' $_.Name)
+        Copy-Item $_.FullName $_.Name
         Write-Host "built: $($_.Name) ($([math]::Round($_.Length / 1MB, 1)) MB)"
       }
       # Direct (non-zip) downloads via Generic Package Registry.
       $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-      foreach ($f in Get-ChildItem 'dist\ytclipper_*') {
+      foreach ($f in Get-ChildItem 'ytclipper_*.exe', 'ytclipper_*.msi') {
         $uri = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/ytclipper/$version/$($f.Name)"
-        Invoke-RestMethod -Method Put -Uri $uri -Headers @{ 'JOB-TOKEN' = $env:CI_JOB_TOKEN } -InFile $f.FullName | Out-Null
+        try { Invoke-RestMethod -Method Put -Uri $uri -Headers @{ 'JOB-TOKEN' = $env:CI_JOB_TOKEN } -InFile $f.FullName | Out-Null }
+        catch { Write-Host "package upload skipped/failed for $($f.Name): $($_.Exception.Message)" }
         Write-Host "direct download: https://gitlab.com/$env:CI_PROJECT_PATH/-/package_files/ (see Packages) $uri"
       }
   artifacts:
     name: "ytclipper-windows-$CI_COMMIT_SHORT_SHA"
     paths:
-      - dist/ytclipper_*
+      - ytclipper_*.exe
+      - ytclipper_*.msi
     expire_in: 30 days
 
 build:windows-saas:
