@@ -57,7 +57,8 @@ build:windows:
         & $Cmd
         if ($LASTEXITCODE -ne 0) { Write-Host "$What failed with exit code $LASTEXITCODE"; exit $LASTEXITCODE }
       }
-      Remove-Item -ErrorAction SilentlyContinue 'src-tauri\target\release\bundle\nsis\ytclipper_*'
+      Remove-Item -ErrorAction SilentlyContinue 'src-tauri\target\release\bundle\nsis\ytclipper_*', 'src-tauri\target\release\bundle\msi\ytclipper_*'
+      Remove-Item -Recurse -Force -ErrorAction SilentlyContinue 'dist'
       Invoke-Checked 'npm ci' { npm ci --cache .npm --prefer-offline }
       $triple = 'x86_64-pc-windows-msvc'
       $haveSidecars = (Test-Path "src-tauri\binaries\yt-dlp-$triple.exe") -and (Test-Path "src-tauri\binaries\ffmpeg-$triple.exe") -and (Test-Path "src-tauri\binaries\deno-$triple.exe")
@@ -67,14 +68,26 @@ build:windows:
       } else {
         Invoke-Checked 'fetch-sidecars' { powershell -ExecutionPolicy Bypass -File .\scripts\fetch-sidecars.ps1 }
       }
-      Invoke-Checked 'tauri build' { npm run tauri build -- --bundles nsis }
-      $built = Get-ChildItem 'src-tauri\target\release\bundle\nsis\ytclipper_*.exe'
-      if ($built.Count -lt 1) { Write-Host 'ERROR: no installer built'; exit 1 }
-      $built | ForEach-Object { Write-Host "built: $($_.Name) ($([math]::Round($_.Length / 1MB, 1)) MB)" }
+      Invoke-Checked 'tauri build' { npm run tauri build -- --bundles "nsis,msi" }
+      $built = @(Get-ChildItem 'src-tauri\target\release\bundle\nsis\ytclipper_*.exe') + @(Get-ChildItem 'src-tauri\target\release\bundle\msi\ytclipper_*.msi')
+      if ($built.Count -lt 2) { Write-Host "ERROR: expected exe+msi, found $($built.Count)"; exit 1 }
+      # Flat dist/ so the artifact zip has installers at top level, not nested.
+      New-Item -ItemType Directory -Force dist | Out-Null
+      $built | ForEach-Object {
+        Copy-Item $_.FullName (Join-Path 'dist' $_.Name)
+        Write-Host "built: $($_.Name) ($([math]::Round($_.Length / 1MB, 1)) MB)"
+      }
+      # Direct (non-zip) downloads via Generic Package Registry.
+      $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+      foreach ($f in Get-ChildItem 'dist\ytclipper_*') {
+        $uri = "$env:CI_API_V4_URL/projects/$env:CI_PROJECT_ID/packages/generic/ytclipper/$version/$($f.Name)"
+        Invoke-RestMethod -Method Put -Uri $uri -Headers @{ 'JOB-TOKEN' = $env:CI_JOB_TOKEN } -InFile $f.FullName | Out-Null
+        Write-Host "direct download: https://gitlab.com/$env:CI_PROJECT_PATH/-/package_files/ (see Packages) $uri"
+      }
   artifacts:
     name: "ytclipper-windows-$CI_COMMIT_SHORT_SHA"
     paths:
-      - src-tauri/target/release/bundle/nsis/ytclipper_*.exe
+      - dist/ytclipper_*
     expire_in: 30 days
 
 build:windows-saas:
