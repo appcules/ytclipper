@@ -2,8 +2,8 @@
 
 A free, open-source, local-first YouTube segment clipper for Windows, Mac,
 and Android, by Appcules (XonaDallas Inc.). Paste a video link, set start
-and end times, and get a small MP4 (or MP3) saved on your own device —
-ready to share on WhatsApp.
+and end times, and get a small MP4 saved on your own device (or an MP3, for audio
+you have the right to save).
 
 **No uploads, no account, no server.** The download and the cut happen
 entirely on your device. The only network traffic is yt-dlp talking to
@@ -46,23 +46,24 @@ Both are also summarized in-app behind the **Help** button.
 ## Why it exists
 
 YouTube removed its Clips feature, watch links support a start time (`t=`)
-but no end/duration, and embed links (`start=`/`end=`) fail on videos with
-embedding disabled (Error 153) and are ignored by the YouTube mobile app.
-Sharing "just these 30 seconds" therefore means downloading and trimming
-locally. ytclipper makes that one paste and one click.
+but no end/duration, and embed links (`start=`/`end=`) don't always work.
+For most videos an embed is enough; when embed doesn't work for some
+reason, or you need an actual file of a video you have the right to save,
+"just these 30 seconds" means downloading and trimming locally. ytclipper
+makes that one paste and one click.
 
 ## Features
 
 - Paste a YouTube URL → title, thumbnail, uploader, duration
 - Start/end inputs accepting seconds (`90`), `mm:ss` (`1:30`), or `hh:mm:ss`;
   a timestamp in the link pre-fills Start
-- Quality: best / 720p / 480p (default, WhatsApp-friendly) / 360p / audio-only MP3
+- Quality: best / 720p / 480p (default, small files) / 360p / audio-only MP3
 - Frame-accurate cuts (ffmpeg re-encodes at the cut points)
 - Live progress log, "Open folder" button (desktop)
-- One-click **Update yt-dlp** — YouTube changes things often; when clipping
-  breaks, this button is the fix, not a new release
+- One-click **Update yt-dlp** — keeps the bundled downloader current
+  without waiting for a new release
 - Android: share a link into ytclipper from the YouTube app, clip to
-  `Downloads/ytclipper`, share onward
+  `Downloads/ytclipper`
 
 ## Distribution — never in app stores
 

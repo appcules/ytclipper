@@ -1,7 +1,7 @@
 # ytclipper — Quick Start
 
-Clip just the part of a YouTube video you want to share. Everything happens
-on your own device — no uploads, no account.
+Clip just the part of a YouTube video you have the right to save.
+Everything happens on your own device — no uploads, no account.
 
 ## Install
 
@@ -24,14 +24,14 @@ Download from [GitHub Releases](https://github.com/appcules/ytclipper/releases).
 2. **Fetch info** (optional) to confirm title and duration.
 3. **Set Start and End.** Seconds (`90`), `mm:ss` (`1:30`), or `hh:mm:ss`
    all work. Segment length is shown below. **480p** is the default —
-   small files, good for WhatsApp.
+   small files (a 30-second clip is roughly 1–3 MB).
 4. **Clip segment.** The MP4 lands in your Downloads folder (or the folder
-   you chose). **Open folder** takes you straight to it. Share away.
+   you chose). **Open folder** takes you straight to it.
 
-## If clipping breaks
+## Keeping yt-dlp current
 
-YouTube changes things often. Click **Update yt-dlp** in the app, then try
-again — that fixes most breakage without a new ytclipper release.
+Click **Update yt-dlp** in the app to keep the bundled downloader up to
+date without a new ytclipper release.
 
 Full details: [User Guide](USER-GUIDE.md). Only clip videos you have the
 right to download; downloading may violate YouTube's Terms of Service.

@@ -1,8 +1,10 @@
 # ytclipper — User Guide
 
-ytclipper saves a segment of a YouTube video as a small MP4 (or MP3) on
-your own machine, ready to share — for example on WhatsApp, since YouTube
-removed its Clips feature and watch links support a start time but no end.
+ytclipper saves a segment of a YouTube video you have the right to save
+as a small MP4 on your own machine (or an MP3, for audio you have the
+right to save). For most videos an embed link with start/end times is
+enough; ytclipper is for when embed doesn't work for some reason, or you
+need an actual file.
 
 **Local-first:** the download and the cut happen entirely on your device.
 No uploads, no account, no server. The only network traffic is yt-dlp
@@ -44,9 +46,9 @@ rejected with a message instead of being handed to the downloader.
 - Times accept seconds (`90`), `mm:ss` (`1:30`), or `hh:mm:ss` (`2:45:00`).
   End must be after Start; the segment length is shown live.
 - Quality: **Best / 720p / 480p / 360p / Audio only (MP3)**.
-  480p (default) is the WhatsApp sweet spot: a 30-second clip is roughly
-  1–3 MB. Best quality can be 5–10× larger for little visible gain on a
-  phone. Audio-only is handy for dialogues and songs.
+  480p (default) keeps files small: a 30-second clip is roughly 1–3 MB.
+  Best quality can be 5–10× larger for little visible gain on a phone.
+  Audio-only is handy for dialogue in videos you have the right to save.
 - Cuts are frame-accurate (ffmpeg re-encodes at the cut points), so the
   clip starts and ends exactly where you asked. Longer/higher-quality
   clips take a little longer.
@@ -60,9 +62,9 @@ rejected with a message instead of being handed to the downloader.
 ## Update yt-dlp button
 
 ytclipper bundles yt-dlp (the downloader), ffmpeg (the cutter), and deno
-(a JavaScript runtime yt-dlp needs). When YouTube changes something and
-clipping starts failing, click **Update yt-dlp** — it self-updates in
-place. No reinstall needed.
+(a JavaScript runtime yt-dlp needs). Click **Update yt-dlp** to keep the
+bundled downloader current — it self-updates in place, no reinstall
+needed.
 
 ## Troubleshooting
 
