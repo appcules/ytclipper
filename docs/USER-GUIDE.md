@@ -3,7 +3,7 @@
 ytclipper saves a segment of a YouTube video you have the right to save
 as a small MP4 on your own machine (or an MP3, for audio you have the
 right to save). For most videos an embed link with start/end times is
-enough; ytclipper is for when embed doesn't work for some reason, or you
+enough; ytclipper is for when embed doesn't work, or you
 need an actual file.
 
 **Local-first:** the download and the cut happen entirely on your device.

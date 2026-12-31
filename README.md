@@ -47,8 +47,7 @@ Both are also summarized in-app behind the **Help** button.
 
 YouTube removed its Clips feature, watch links support a start time (`t=`)
 but no end/duration, and embed links (`start=`/`end=`) don't always work.
-For most videos an embed is enough; when embed doesn't work for some
-reason, or you need an actual file of a video you have the right to save,
+For most videos an embed is enough; when embed doesn't work, or you need an actual file of a video you have the right to save,
 "just these 30 seconds" means downloading and trimming locally. ytclipper
 makes that one paste and one click.
 
